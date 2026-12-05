@@ -18,7 +18,7 @@ from mojo_dllm.models.transformer import (
     RowStats,
     Timings,
 )
-from mojo_dllm.sys.mem import F32Ptr
+from mojo_dllm.sys.mem import F32Ptr, Floats
 
 comptime VOCAB = 8
 comptime MASK = 4
@@ -83,14 +83,14 @@ struct BadRowModel(DenoisingModel, Movable):
         return r^
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
         if len(self.first_call) == 0:
             self.first_call = tokens.copy()
         for j in range(len(out_rows)):
             var r = self._row(j)
             for v in range(VOCAB):
-                logits[unsafe_offset=j * VOCAB + v] = r[v]
+                logits[j * VOCAB + v] = r[v]
 
     def forward_window(
         mut self,
@@ -98,7 +98,7 @@ struct BadRowModel(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         raise Error("no window")
 

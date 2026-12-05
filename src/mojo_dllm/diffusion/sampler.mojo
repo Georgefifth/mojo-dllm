@@ -536,13 +536,13 @@ def _generate_llada[
                 # The block's first step refreshes every row's K/V; the rest
                 # recompute the block's rows against that cache.
                 if s == 0:
-                    model.forward_window(res.tokens, 0, L, rows, logits.ptr())
+                    model.forward_window(res.tokens, 0, L, rows, logits)
                 else:
-                    model.forward_window(res.tokens, b0, b1, rows, logits.ptr())
+                    model.forward_window(res.tokens, b0, b1, rows, logits)
             elif use_stats:
                 model.forward_stats(res.tokens, rows, stats)
             else:
-                model.forward(res.tokens, rows, logits.ptr())
+                model.forward(res.tokens, rows, logits)
             res.forward_passes += 1
             var x0 = List[Int](capacity=len(cand))
             var conf = List[Float64](capacity=len(cand))
@@ -792,7 +792,7 @@ def _generate_dream[
                     raise _refuse_non_finite(cand[j] - P, res.forward_passes)
                 conf.append(c)
         else:
-            model.forward(res.tokens, rows, logits.ptr())
+            model.forward(res.tokens, rows, logits)
             res.forward_passes += 1
             var row_of = List[Int](capacity=len(cand))
             for j in range(len(cand)):
@@ -1138,7 +1138,7 @@ def _generate_diffusion_gemma[
             feed.append(t)
         for t in canvas:
             feed.append(t)
-        model.forward(feed, rows, logits.ptr())
+        model.forward(feed, rows, logits)
         res.forward_passes += 1
         for pos in range(C):
             u[pos] = rng.uniform()
