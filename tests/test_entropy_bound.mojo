@@ -71,7 +71,7 @@ struct ScriptedModel(DenoisingModel, Movable):
         return position
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
         var call = len(self.seen)
         self.seen.append(tokens.copy())
@@ -80,7 +80,7 @@ struct ScriptedModel(DenoisingModel, Movable):
         var vocab = self.cfg.vocab
         assert_equal(len(rows), len(out_rows) * vocab, "script rows")
         for i in range(len(rows)):
-            logits[unsafe_offset=i] = rows[i]
+            logits[i] = rows[i]
 
     def forward_window(
         mut self,
@@ -88,7 +88,7 @@ struct ScriptedModel(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         raise Error("the scripted model has no window")
 

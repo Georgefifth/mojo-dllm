@@ -786,7 +786,7 @@ struct _ScriptedModel(DenoisingModel, Movable):
         return position - 1 if self.cfg.shift_logits else position
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
         var call = len(self.asked)
         self.asked.append(out_rows.copy())
@@ -796,7 +796,7 @@ struct _ScriptedModel(DenoisingModel, Movable):
             len(rows), len(out_rows) * SCRIPT_VOCAB, "script rows of call"
         )
         for i in range(len(rows)):
-            logits[unsafe_offset=i] = rows[i]
+            logits[i] = rows[i]
 
     def forward_window(
         mut self,
@@ -804,7 +804,7 @@ struct _ScriptedModel(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         raise Error("the scripted model has no window")
 
@@ -1071,20 +1071,19 @@ struct MaskPreferringModel(DenoisingModel, Movable):
             return max(position - 1, 0)
         return position
 
-    def _write(self, out_rows: List[Int], logits: F32Ptr):
+    def _write(self, out_rows: List[Int], mut logits: Floats):
         for j in range(len(out_rows)):
-            var row = logits.unsafe_offset(j * self.cfg.vocab)
             for token in range(self.cfg.vocab):
-                row.unsafe_store(token, -5.0)
+                logits[j * self.cfg.vocab + token] = -5.0
             if self.top_token >= 0:
-                row.unsafe_store(self.top_token, self.top_logit)
+                logits[j * self.cfg.vocab + self.top_token] = self.top_logit
             var mask_logit = Float32(10.0)
             if j < len(self.mask_by_row):
                 mask_logit = self.mask_by_row[j]
-            row.unsafe_store(self.cfg.mask_id, mask_logit)
+            logits[j * self.cfg.vocab + self.cfg.mask_id] = mask_logit
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
         self._write(out_rows, logits)
 
@@ -1094,7 +1093,7 @@ struct MaskPreferringModel(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         self._write(out_rows, logits)
 

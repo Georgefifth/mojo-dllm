@@ -1464,13 +1464,14 @@ def _logits_gemma(
                 canvas.append(tokens[i])
         m.prefill(prompt)
         if conditioned:
-            m.step_sc(canvas, out.ptr(), prev_temp_inv)
+            var prev = Optional[F32Ptr](out.ptr())
+            m.step_sc(canvas, out, prev, prev_temp_inv)
         else:
-            m.step(canvas, out.ptr())
+            m.step(canvas, out)
     elif conditioned:
-        m.forward_sc(tokens, out.ptr(), prev_temp_inv)
+        m.forward_sc(tokens, out, prev_temp_inv)
     else:
-        m.forward(tokens, out.ptr())
+        m.forward(tokens, out)
     write_f32_file(out_path, out.ptr(), c.canvas * c.vocab)
     print("wrote", c.canvas, "rows x", c.vocab, "logits")
 
@@ -1480,7 +1481,7 @@ def _logits[
 ](mut m: M, tokens: List[Int], rows: List[Int], path: String) raises:
     var vocab = m.config().vocab
     var out = Floats(len(rows) * vocab)
-    m.forward(tokens, rows, out.ptr())
+    m.forward(tokens, rows, out)
     write_f32_file(path, out.ptr(), len(rows) * vocab)
     print(
         "wrote",

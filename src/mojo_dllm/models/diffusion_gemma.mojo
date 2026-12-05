@@ -437,12 +437,12 @@ struct DiffusionGemma(Movable):
         tokens: List[Int],
         pos0: Int,
         P: Int,
-        prev_addr: Int = 0,
+        prev: Optional[F32Ptr] = Optional[F32Ptr](None),
         prev_temp_inv: Float32 = 1.0,
     ) raises:
         """Rows for the tokens at positions pos0 ..: embed * sqrt(n_embd); the
         rows at or past P (the canvas) then get the self-conditioning signal,
-        if `prev_addr` holds the previous step's logits, and an RMS norm
+        if `prev` holds the previous step's logits, and an RMS norm
         without weight."""
         var c = self.cfg
         var d = c.hidden
@@ -458,9 +458,9 @@ struct DiffusionGemma(Movable):
             for e in range(d):
                 xr.unsafe_store(e, xr.unsafe_load(e) * embed_scale)
         var first_canvas = max(P - pos0, 0)
-        if prev_addr != 0:
+        if prev:
             self._self_condition(
-                first_canvas, rows - first_canvas, prev_addr, prev_temp_inv
+                first_canvas, rows - first_canvas, prev.value(), prev_temp_inv
             )
         rmsnorm(
             self.x.ptr().unsafe_offset(first_canvas * d),
@@ -473,7 +473,7 @@ struct DiffusionGemma(Movable):
         )
 
     def _self_condition(
-        mut self, row0: Int, C: Int, prev_addr: Int, temp_inv: Float32
+        mut self, row0: Int, C: Int, prev_addr: F32Ptr, temp_inv: Float32
     ) raises:
         """Add the self-conditioning signal to canvas rows row0 ..< row0 + C of `x`.
 
@@ -497,9 +497,8 @@ struct DiffusionGemma(Movable):
                     th,
                 )
             )
-        var prev = F32Ptr(unsafe_from_address=prev_addr)
-        softmax_rows(prev, C, c.vocab, temp_inv, th)
-        soft_embed(prev, self.sc_embt[0], self.moe_in.ptr(), C, th)
+        softmax_rows(prev_addr, C, c.vocab, temp_inv, th)
+        soft_embed(prev_addr, self.sc_embt[0], self.moe_in.ptr(), C, th)
         var embed_scale = sqrt(Float32(d))
         for i in range(C * d):
             self.moe_in[i] = self.moe_in[i] * embed_scale
@@ -527,13 +526,13 @@ struct DiffusionGemma(Movable):
         Leaves the hidden state in `self.x` and returns the prompt length.
         It overwrites every layer's cache rows, so a `prefill` does not survive it.
         """
-        return self._run(tokens, n_layers, 0, 1.0)
+        return self._run(tokens, n_layers, Optional[F32Ptr](None), 1.0)
 
     def _run(
         mut self,
         tokens: List[Int],
         n_layers: Int,
-        prev_addr: Int,
+        prev: Optional[F32Ptr],
         prev_temp_inv: Float32,
     ) raises -> Int:
         var c = self.cfg
@@ -542,10 +541,25 @@ struct DiffusionGemma(Movable):
         var P = self._check_tokens(tokens)
         self.cached_prompt = -1
         var T = len(tokens)
-        self._embed(tokens, 0, P, prev_addr, prev_temp_inv)
+        self._embed(tokens, 0, P, prev, prev_temp_inv)
         for li in range(n_layers):
             self._layer(li, T, 0, P, T)
         return P
+
+    def _check_logits(self, tokens: List[Int], logits: Floats) raises:
+        """The logits buffer must hold one row per canvas position — the rows
+        a unified pass writes (prompt rows are never re-scored)."""
+        var need = self.cfg.canvas * self.cfg.vocab
+        if logits.n < need:
+            raise Error(
+                "the logits buffer holds "
+                + String(logits.n)
+                + " floats, needs "
+                + String(need)
+                + " for the canvas of "
+                + String(self.cfg.canvas)
+                + " rows"
+            )
 
     def _check_ids(self, tokens: List[Int]) raises:
         for i in range(len(tokens)):
@@ -582,34 +596,42 @@ struct DiffusionGemma(Movable):
                 self._layer(li, P, 0, P, P)
         self.cached_prompt = P
 
-    def step(mut self, canvas: List[Int], logits: F32Ptr) raises:
+    def step(mut self, canvas: List[Int], mut logits: Floats) raises:
         """Canvas logits [canvas, vocab] against the K and V `prefill` kept.
 
         Only the canvas rows are computed: they sit at positions P ..< P + canvas,
         attend to the cached prompt and to each other, and overwrite the cache
         rows from P on. The prompt rows stay, so any number of steps can follow
-        one prefill.
+        one prefill. `logits` must hold at least `canvas * vocab` floats.
         """
-        self._step(canvas, logits, 0, 1.0)
+        self._check_logits(canvas, logits)
+        self._step(canvas, logits, Optional[F32Ptr](None), 1.0)
 
     def step_sc(
-        mut self, canvas: List[Int], logits: F32Ptr, prev_temp_inv: Float32
+        mut self,
+        canvas: List[Int],
+        mut logits: Floats,
+        mut prev: Optional[F32Ptr],
+        prev_temp_inv: Float32,
     ) raises:
         """`step` with self-conditioning from the previous step's logits.
 
         `logits` holds the previous step's canvas logits [canvas, vocab] on
         entry and this step's on return. The previous ones are consumed first:
         softmaxed in place at `prev_temp_inv` (1 / the previous temperature),
-        which is why one 268 MB buffer serves a whole run.
+        which is why one 268 MB buffer serves a whole run. `prev` carries the
+        previous step's logits — an empty `Optional` means this is the first
+        conditioned step. `logits` must hold at least `canvas * vocab` floats.
         """
         _check_temp(prev_temp_inv, self.cfg.softcap)
-        self._step(canvas, logits, Int(logits), prev_temp_inv)
+        self._check_logits(canvas, logits)
+        self._step(canvas, logits, prev, prev_temp_inv)
 
     def _step(
         mut self,
         canvas: List[Int],
-        logits: F32Ptr,
-        prev_addr: Int,
+        mut logits: Floats,
+        prev: Optional[F32Ptr],
         prev_temp_inv: Float32,
     ) raises:
         var c = self.cfg
@@ -624,10 +646,10 @@ struct DiffusionGemma(Movable):
             )
         self._check_ids(canvas)
         var P = self.cached_prompt
-        self._embed(canvas, P, P, prev_addr, prev_temp_inv)
+        self._embed(canvas, P, P, prev, prev_temp_inv)
         for li in range(c.n_layers):
             self._layer(li, c.canvas, P, P, P + c.canvas)
-        self._head(0, c.canvas, logits)
+        self._head(0, c.canvas, logits.ptr())
 
     def _head(mut self, row0: Int, C: Int, logits: F32Ptr) raises:
         """Final norm, the tied head and the soft cap on rows row0 ..< row0 + C of `x`.
@@ -824,24 +846,41 @@ struct DiffusionGemma(Movable):
                 self.x[r * d + e] = self.x[r * d + e] * s
 
     def forward_sc(
-        mut self, tokens: List[Int], logits: F32Ptr, prev_temp_inv: Float32
+        mut self,
+        tokens: List[Int],
+        mut logits: Floats,
+        prev_temp_inv: Float32,
     ) raises:
         """`forward` with self-conditioning from the previous step's logits.
 
         `logits` holds the previous step's canvas logits [canvas, vocab] on
-        entry and this step's on return; see `step_sc`.
+        entry and this step's on return; see `step_sc`. It must hold at least
+        `canvas * vocab` floats.
         """
         _check_temp(prev_temp_inv, self.cfg.softcap)
         var c = self.cfg
-        var P = self._run(tokens, c.n_layers, Int(logits), prev_temp_inv)
-        self._head(P, len(tokens) - P, logits)
+        self._check_logits(tokens, logits)
+        var P = self._run(tokens, c.n_layers, Optional[F32Ptr](logits.ptr()), prev_temp_inv)
+        self._head(P, len(tokens) - P, logits.ptr())
 
-    def forward(mut self, tokens: List[Int], logits: F32Ptr) raises:
+    def forward(mut self, tokens: List[Int], mut logits: Floats) raises:
         """Canvas logits [canvas, vocab] of one unified pass over [prompt | canvas].
+
+        `logits` must hold at least `canvas * vocab` floats.
         """
         var c = self.cfg
+        if logits.n < c.canvas * c.vocab:
+            raise Error(
+                "the logits buffer holds "
+                + String(logits.n)
+                + " floats, needs "
+                + String(c.canvas * c.vocab)
+                + " for the canvas of "
+                + String(c.canvas)
+                + " rows"
+            )
         var P = self.run_layers(tokens, c.n_layers)
-        self._head(P, len(tokens) - P, logits)
+        self._head(P, len(tokens) - P, logits.ptr())
 
 
 def _check_temp(inv: Float32, softcap: Float32) raises:

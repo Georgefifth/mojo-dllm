@@ -1443,7 +1443,7 @@ def test_logits_runs_diffusion_gemma_over_prompt_and_canvas() raises:
     _logits_gemma(DG_TINY, 2, tokens, rows, path)
     var m = DiffusionGemma(DG_TINY, threads=2, max_tokens=25)
     var want = Floats(16 * 512)
-    m.forward(tokens, want.ptr())
+    m.forward(tokens, want)
     var mm = Mapping(path)
     var got = F32Ptr(unsafe_from_address=mm.addr)
     var differ = 0
@@ -1528,7 +1528,7 @@ def test_logits_prev_conditions_on_the_previous_logits() raises:
     var src = _read_all(prev)
     for i in range(16 * 512):
         want[i] = src[i]
-    m.forward_sc(other, want.ptr(), 1.25)
+    m.forward_sc(other, want, 1.25)
     var got = _read_all(sc)
     var cached = _read_all(sc_cached)
     var base = _read_all(plain)
@@ -2141,7 +2141,7 @@ def test_the_logits_command_writes_every_requested_llada_row() raises:
     )
     var m = DiffusionLM(model, threads=1, max_tokens=4)
     var want = Floats(2 * 512)
-    m.forward([5, 17, 300, 42], [1, 3], want.ptr())
+    m.forward([5, 17, 300, 42], [1, 3], want)
     var got = _read_all(path)
     assert_equal(len(got), 2 * 512)
     var differ = 0
@@ -2217,7 +2217,7 @@ def test_the_logits_command_runs_diffusion_gemma_on_the_cpu() raises:
     assert_equal(execute(_logits_args(_csv(rows), path, "cpu")), 0)
     var m = DiffusionGemma(DG_TINY, threads=1, max_tokens=25)
     var want = Floats(16 * 512)
-    m.forward(_gemma_tokens(25), want.ptr())
+    m.forward(_gemma_tokens(25), want)
     var mm = Mapping(path)
     var got = F32Ptr(unsafe_from_address=mm.addr)
     var differ = 0

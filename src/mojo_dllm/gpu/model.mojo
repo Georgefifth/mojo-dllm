@@ -38,6 +38,7 @@ from mojo_dllm.gpu.kernels import (
 from mojo_dllm.kernels.ops import rope_table
 from mojo_dllm.models.transformer import (
     DenoisingModel,
+    DeviceRowStats,
     ModelConfig,
     RowStats,
     Timings,
@@ -125,7 +126,7 @@ def _largest_staging(
     )
 
 
-struct GpuDiffusionLM(DenoisingModel, Movable):
+struct GpuDiffusionLM(DeviceRowStats, Movable):
     var ctx: DeviceContext
     var gguf: GGUFFile
     var cfg: ModelConfig
@@ -413,11 +414,21 @@ struct GpuDiffusionLM(DenoisingModel, Movable):
         return position
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
+        if logits.n < len(out_rows) * self.cfg.vocab:
+            raise Error(
+                "the logits buffer holds "
+                + String(logits.n)
+                + " floats, needs "
+                + String(len(out_rows) * self.cfg.vocab)
+                + " for "
+                + String(len(out_rows))
+                + " rows"
+            )
         var t_start = self._forward_logits(tokens, 0, len(tokens), out_rows)
         self.ctx.enqueue_copy(
-            logits,
+            logits.ptr(),
             self.logits.create_sub_buffer[DType.float32](
                 0, len(out_rows) * self.cfg.vocab
             ),
@@ -433,13 +444,23 @@ struct GpuDiffusionLM(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         """Rows [lo, hi) only, against the K/V cache; see DiffusionLM.forward_window.
         """
+        if logits.n < len(out_rows) * self.cfg.vocab:
+            raise Error(
+                "the logits buffer holds "
+                + String(logits.n)
+                + " floats, needs "
+                + String(len(out_rows) * self.cfg.vocab)
+                + " for "
+                + String(len(out_rows))
+                + " rows"
+            )
         var t_start = self._forward_logits(tokens, lo, hi, out_rows)
         self.ctx.enqueue_copy(
-            logits,
+            logits.ptr(),
             self.logits.create_sub_buffer[DType.float32](
                 0, len(out_rows) * self.cfg.vocab
             ),

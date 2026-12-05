@@ -507,7 +507,7 @@ def test_self_conditioning_refuses_a_file_that_has_none() raises:
         tokens.append(5)
     var logits = Floats(c.canvas * c.vocab)
     with assert_raises(contains="this file has no self-conditioning tensors"):
-        m.forward_sc(tokens, logits.ptr(), 1.25)
+        m.forward_sc(tokens, logits, 1.25)
 
 
 def test_constructor_refuses_a_shrunk_self_conditioning_matrix() raises:

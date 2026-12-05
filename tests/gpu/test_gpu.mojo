@@ -597,10 +597,10 @@ def _check_forward(path: String, vocab: Int, bound: Float64) raises:
         rows.append(i)
     var cpu = DiffusionLM(FIX + path, threads=2, max_tokens=16)
     var want = Floats(len(toks) * vocab)
-    cpu.forward(toks, rows, want.ptr())
+    cpu.forward(toks, rows, want)
     var gpu = GpuDiffusionLM(FIX + path, max_tokens=16)
     var got = Floats(len(toks) * vocab)
-    gpu.forward(toks, rows, got.ptr())
+    gpu.forward(toks, rows, got)
     var expected = Mapping(FIX + path.replace(".gguf", ".expected.f32"))
     var ep = F32Ptr(unsafe_from_address=expected.addr)
     var ref_ = Floats(len(toks) * vocab)
@@ -652,9 +652,9 @@ def test_forward_subset_rows_match_full() raises:
     var some: List[Int] = [1, 4, 7]
     var m = GpuDiffusionLM(FIX + "tiny-llada.gguf", max_tokens=16)
     var full = Floats(len(toks) * 512)
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     var part = Floats(len(some) * 512)
-    m.forward(toks, some, part.ptr())
+    m.forward(toks, some, part)
     var worst = Float64(0)
     for j in range(len(some)):
         for v in range(512):
@@ -726,10 +726,10 @@ def test_window_after_full_pass_matches_full() raises:
         FIX + "tiny-llada.gguf", max_tokens=16, kv_cache=True
     )
     var full = Floats(len(toks) * 512)
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     var win = _window_rows()
     var part = Floats(len(win) * 512)
-    m.forward_window(toks, 3, 7, win, part.ptr())
+    m.forward_window(toks, 3, 7, win, part)
     var worst = Float64(0)
     for j in range(len(win)):
         for v in range(512):
@@ -757,15 +757,15 @@ def test_window_on_a_stale_cache_matches_cpu() raises:
         FIX + "tiny-llada.gguf", max_tokens=16, kv_cache=True
     )
     var scratch = Floats(len(toks) * 512)
-    cpu.forward(toks, all_rows, scratch.ptr())
-    gpu.forward(toks, all_rows, scratch.ptr())
+    cpu.forward(toks, all_rows, scratch)
+    gpu.forward(toks, all_rows, scratch)
     toks[3] = 250
     toks[6] = 99
     var win = _window_rows()
     var want = Floats(len(win) * 512)
     var got = Floats(len(win) * 512)
-    cpu.forward_window(toks, 3, 7, win, want.ptr())
-    gpu.forward_window(toks, 3, 7, win, got.ptr())
+    cpu.forward_window(toks, 3, 7, win, want)
+    gpu.forward_window(toks, 3, 7, win, got)
     var rel = _rel(got, want)
     assert_true(rel < 0.02, "stale-cache window gpu vs cpu " + String(rel))
     for j in range(len(win)):
@@ -792,18 +792,18 @@ def test_a_failed_gpu_pass_invalidates_the_cache() raises:
     var gpu = GpuDiffusionLM(
         FIX + "tiny-llada.gguf", max_tokens=16, kv_cache=True
     )
-    gpu.forward(toks, all_rows, full.ptr())
+    gpu.forward(toks, all_rows, full)
     var bad = toks.copy()
     bad[5] = 512
     with assert_raises(contains="outside the vocabulary"):
-        gpu.forward(bad, all_rows, full.ptr())
+        gpu.forward(bad, all_rows, full)
     with assert_raises(contains="run a full pass first"):
-        gpu.forward_window(toks, 3, 7, win, out.ptr())
-    gpu.forward(toks, all_rows, full.ptr())
+        gpu.forward_window(toks, 3, 7, win, out)
+    gpu.forward(toks, all_rows, full)
     with assert_raises(contains="outside the vocabulary"):
-        gpu.forward_window(bad, 3, 7, win, out.ptr())
+        gpu.forward_window(bad, 3, 7, win, out)
     with assert_raises(contains="run a full pass first"):
-        gpu.forward_window(toks, 3, 7, win, out.ptr())
+        gpu.forward_window(toks, 3, 7, win, out)
 
 
 def _close(got: Float64, want: Float64, rel: Float64, floor: Float64) -> Bool:
@@ -870,7 +870,7 @@ def test_forward_stats_match_forward_logits() raises:
     var rows: List[Int] = [1, 4, 7]
     var m = GpuDiffusionLM(FIX + "tiny-llada.gguf", max_tokens=16)
     var lg = Floats(len(rows) * 512)
-    m.forward(toks, rows, lg.ptr())
+    m.forward(toks, rows, lg)
     var st = RowStats()
     m.forward_stats(toks, rows, st)
     assert_equal(len(st.tok), len(rows))
@@ -968,7 +968,7 @@ def _gpu_refuses_window(
     for i in range(out.n):
         out[i] = 7.0
     try:
-        m.forward_window(toks, lo, hi, rows, out.ptr())
+        m.forward_window(toks, lo, hi, rows, out)
     except e:
         if needle not in String(e):
             raise Error(
@@ -1012,9 +1012,9 @@ def test_gpu_forward_refuses_bad_windows_rows_and_tokens() raises:
     bad[2] = -1
     var out = Floats(512)
     with assert_raises(contains="token id -1 is outside the vocabulary"):
-        m.forward(bad, rows, out.ptr())
+        m.forward(bad, rows, out)
     # The model still runs after each refusal.
-    m.forward(toks, rows, out.ptr())
+    m.forward(toks, rows, out)
 
 
 def test_attention_gpu_refuses_a_head_dimension_it_has_no_kernel_for() raises:
