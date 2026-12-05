@@ -316,7 +316,7 @@ def _check_case(name: String) raises:
     var c = m.config()
     var cs = Case(name, c.canvas, c.vocab)
     var logits = Floats(c.canvas * c.vocab)
-    m.forward(cs.tokens, logits.ptr())
+    m.forward(cs.tokens, logits)
     _check_rows(
         name + " logits", logits.ptr(), cs.expected(), c.canvas, c.vocab
     )
@@ -402,21 +402,39 @@ def test_forward_refuses_bad_input() raises:
     for _ in range(c.canvas - 1):
         short.append(5)
     with assert_raises(contains="at least the canvas length"):
-        m.forward(short, logits.ptr())
+        m.forward(short, logits)
     var long = List[Int]()
     for _ in range(21):
         long.append(5)
     with assert_raises(contains="exceeds the runtime limit"):
-        m.forward(long, logits.ptr())
+        m.forward(long, logits)
     var bad = List[Int]()
     for _ in range(c.canvas):
         bad.append(5)
     bad[3] = c.vocab
     with assert_raises(contains="outside the vocabulary"):
-        m.forward(bad, logits.ptr())
+        m.forward(bad, logits)
     bad[3] = -1
     with assert_raises(contains="token id -1 is outside the vocabulary"):
-        m.forward(bad, logits.ptr())
+        m.forward(bad, logits)
+
+
+def test_forward_refuses_a_logits_buffer_one_row_short() raises:
+    # #220: the old `F32Ptr` signature stated the [len(out_rows), vocab] size
+    # contract only in a docstring, so a short buffer was a silent heap
+    # overflow. The `Floats` signature carries the length, and `forward`
+    # refuses a buffer that cannot hold every requested row.
+    var m = _model(64)
+    var c = m.config()
+    var cs = Case("p9", c.canvas, c.vocab)
+    var short = Floats((c.canvas - 1) * c.vocab)
+    with assert_raises(contains=" floats, needs "):
+        m.forward(cs.tokens, short)
+
+    # Exactly the right size passes (checked against the golden path below, so
+    # here we only assert it does not raise).
+    var exact = Floats(c.canvas * c.vocab)
+    m.forward(cs.tokens, exact)
 
 
 def test_model_refuses_other_architectures_and_small_limits() raises:

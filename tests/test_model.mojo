@@ -39,7 +39,7 @@ def test_forward_matches_numpy_reference() raises:
     for i in range(len(toks)):
         rows.append(i)
     var logits = Floats(len(toks) * VOCAB)
-    m.forward(toks, rows, logits.ptr())
+    m.forward(toks, rows, logits)
     var expected = Mapping(FIX + "tiny-llada.expected.f32")
     var ep = F32Ptr(unsafe_from_address=expected.addr)
     var num = Float64(0)
@@ -74,10 +74,10 @@ def test_forward_subset_rows_equal_full_rows() raises:
     for i in range(len(toks)):
         all_rows.append(i)
     var full = Floats(len(toks) * VOCAB)
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     var some: List[Int] = [3, 6]
     var part = Floats(2 * VOCAB)
-    m.forward(toks, some, part.ptr())
+    m.forward(toks, some, part)
     for j in range(2):
         for v in range(VOCAB):
             var a = full[some[j] * VOCAB + v]
@@ -93,7 +93,7 @@ def test_rejects_too_long_input() raises:
     var rows: List[Int] = [0]
     var out = Floats(VOCAB)
     with assert_raises(contains="exceeds"):
-        m.forward(toks, rows, out.ptr())
+        m.forward(toks, rows, out)
 
 
 def _refuses_window(
@@ -112,7 +112,7 @@ def _refuses_window(
     for i in range(out.n):
         out[i] = 7.0
     try:
-        m.forward_window(toks, lo, hi, rows, out.ptr())
+        m.forward_window(toks, lo, hi, rows, out)
     except e:
         if needle not in String(e):
             raise Error(
@@ -177,7 +177,7 @@ def test_a_partial_window_refuses_rows_outside_it() raises:
     for i in range(len(toks)):
         all_rows.append(i)
     var out = Floats(len(toks) * VOCAB)
-    m.forward(toks, all_rows, out.ptr())
+    m.forward(toks, all_rows, out)
     var ascending = "output rows must be ascending positions inside the window"
     var below: List[Int] = [1]
     _refuses_window(m, toks, 2, 6, below, ascending)
@@ -185,8 +185,8 @@ def test_a_partial_window_refuses_rows_outside_it() raises:
     _refuses_window(m, toks, 2, 6, at_hi, ascending)
     var inside: List[Int] = [2, 5]
     var two = Floats(2 * VOCAB)
-    m.forward(toks, all_rows, out.ptr())
-    m.forward_window(toks, 2, 6, inside, two.ptr())
+    m.forward(toks, all_rows, out)
+    m.forward_window(toks, 2, 6, inside, two)
 
 
 def test_forward_refuses_a_token_id_outside_the_vocabulary() raises:
@@ -197,20 +197,20 @@ def test_forward_refuses_a_token_id_outside_the_vocabulary() raises:
     var needle = "token id -1 is outside the vocabulary"
     var out = Floats(VOCAB)
     with assert_raises(contains=needle):
-        m.forward(below, rows, out.ptr())
+        m.forward(below, rows, out)
     var above = _tokens()
     above[2] = VOCAB
     with assert_raises(contains="token id 512 is outside the vocabulary"):
-        m.forward(above, rows, out.ptr())
+        m.forward(above, rows, out)
     # The model still runs afterwards.
-    m.forward(_tokens(), rows, out.ptr())
+    m.forward(_tokens(), rows, out)
 
 
 def _window_logits(
     mut m: DiffusionLM, toks: List[Int], win: List[Int]
 ) raises -> Floats:
     var out = Floats(len(win) * VOCAB)
-    m.forward_window(toks, 3, 7, win, out.ptr())
+    m.forward_window(toks, 3, 7, win, out)
     return out^
 
 
@@ -219,7 +219,7 @@ def _full_pass(mut m: DiffusionLM, toks: List[Int]) raises -> Floats:
     for i in range(len(toks)):
         all_rows.append(i)
     var out = Floats(len(toks) * VOCAB)
-    m.forward(toks, all_rows, out.ptr())
+    m.forward(toks, all_rows, out)
     return out^
 
 
@@ -284,13 +284,13 @@ def test_the_input_length_limit_is_exact() raises:
         check_window(9, 8, 0, 9, rows, False, -1)
     var m = DiffusionLM(FIX + "tiny-llada.gguf", threads=2, max_tokens=8)
     var out = Floats(VOCAB)
-    m.forward(toks, rows, out.ptr())
+    m.forward(toks, rows, out)
     var longer = _tokens()
     longer.append(7)
     with assert_raises(
         contains="input of 9 tokens exceeds the runtime limit of 8"
     ):
-        m.forward(longer, rows, out.ptr())
+        m.forward(longer, rows, out)
 
 
 def test_load_matrix_refuses_a_shape_that_is_not_the_tensors() raises:
@@ -349,7 +349,7 @@ def _check_against(
     for i in range(len(toks)):
         rows.append(i)
     var logits = Floats(len(toks) * vocab)
-    m.forward(toks, rows, logits.ptr())
+    m.forward(toks, rows, logits)
     var exp_map = Mapping(FIX + expected)
     var ep = F32Ptr(unsafe_from_address=exp_map.addr)
     var num = Float64(0)
@@ -412,10 +412,10 @@ def _check_window_exact(path: String) raises:
     for i in range(len(toks)):
         all_rows.append(i)
     var full = Floats(len(toks) * VOCAB)
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     var win: List[Int] = [3, 4, 6]
     var part = Floats(len(win) * VOCAB)
-    m.forward_window(toks, 3, 7, win, part.ptr())
+    m.forward_window(toks, 3, 7, win, part)
     for j in range(len(win)):
         for v in range(VOCAB):
             assert_equal(
@@ -441,12 +441,12 @@ def test_window_refuses_without_a_matching_cache() raises:
         FIX + "tiny-llada.gguf", threads=2, max_tokens=16
     )
     with assert_raises(contains="needs the K/V cache"):
-        no_cache.forward_window(toks, 3, 7, rows, out.ptr())
+        no_cache.forward_window(toks, 3, 7, rows, out)
     var m = DiffusionLM(
         FIX + "tiny-llada.gguf", threads=2, max_tokens=16, kv_cache=True
     )
     with assert_raises(contains="run a full pass first"):
-        m.forward_window(toks, 3, 7, rows, out.ptr())
+        m.forward_window(toks, 3, 7, rows, out)
 
 
 def test_a_failed_pass_invalidates_the_cache() raises:
@@ -462,19 +462,19 @@ def test_a_failed_pass_invalidates_the_cache() raises:
     var m = DiffusionLM(
         FIX + "tiny-llada.gguf", threads=2, max_tokens=16, kv_cache=True
     )
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     var bad = toks.copy()
     bad[5] = VOCAB
     with assert_raises(contains="outside the vocabulary"):
-        m.forward(bad, all_rows, full.ptr())
+        m.forward(bad, all_rows, full)
     with assert_raises(contains="run a full pass first"):
-        m.forward_window(toks, 3, 7, rows, out.ptr())
+        m.forward_window(toks, 3, 7, rows, out)
     # The same holds for a failed window pass.
-    m.forward(toks, all_rows, full.ptr())
+    m.forward(toks, all_rows, full)
     with assert_raises(contains="outside the vocabulary"):
-        m.forward_window(bad, 3, 7, rows, out.ptr())
+        m.forward_window(bad, 3, 7, rows, out)
     with assert_raises(contains="run a full pass first"):
-        m.forward_window(toks, 3, 7, rows, out.ptr())
+        m.forward_window(toks, 3, 7, rows, out)
 
 
 def _refuses_config(name: String, message: String) raises:

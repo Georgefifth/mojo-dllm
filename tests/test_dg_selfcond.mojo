@@ -156,7 +156,7 @@ def _check_sc_logits(name: String, max_tokens: Int) raises:
     var cs = Case(name)
     assert_equal(cs.sc, 1)
     var buf = _copy_prev(cs)
-    m.forward_sc(cs.tokens, buf.ptr(), cs.temp_inv)
+    m.forward_sc(cs.tokens, buf, cs.temp_inv)
     # Rows agree to rounding but for a few where an int8 rounding step lands on
     # a tie (see test_dg_forward). The tie flips measured on the tiny model
     # leave 15 of 16 rows within 1e-5 for p9sc (worst 5.7e-3), 12 for p0sc
@@ -201,9 +201,9 @@ def test_self_conditioning_changes_the_logits() raises:
     var m = _model(64)
     var cs = Case("p9sc")
     var plain = Floats(CANVAS * VOCAB)
-    m.forward(cs.tokens, plain.ptr())
+    m.forward(cs.tokens, plain)
     var buf = _copy_prev(cs)
-    m.forward_sc(cs.tokens, buf.ptr(), cs.temp_inv)
+    m.forward_sc(cs.tokens, buf, cs.temp_inv)
     var e = _rel_error(buf.ptr(), plain.ptr(), CANVAS * VOCAB)
     assert_true(
         e > 1e-2, "self-conditioning moved the logits by only " + String(e)
@@ -214,7 +214,7 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass() raises:
     var m = _model(64)
     var cs = Case("p9sc")
     var unified = _copy_prev(cs)
-    m.forward_sc(cs.tokens, unified.ptr(), cs.temp_inv)
+    m.forward_sc(cs.tokens, unified, cs.temp_inv)
     var prompt = List[Int]()
     var canvas = List[Int]()
     for i in range(cs.n_tokens):
@@ -224,7 +224,8 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass() raises:
             canvas.append(cs.tokens[i])
     m.prefill(prompt)
     var cached = _copy_prev(cs)
-    m.step_sc(canvas, cached.ptr(), cs.temp_inv)
+    var prev = Optional[F32Ptr](cached.ptr())
+    m.step_sc(canvas, cached, prev, cs.temp_inv)
     var differ = 0
     for i in range(CANVAS * VOCAB):
         if unified[i] != cached[i]:
@@ -236,7 +237,7 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass_past_the_win
     var m = _model(200)
     var cs = Case("p150sc")
     var unified = _copy_prev(cs)
-    m.forward_sc(cs.tokens, unified.ptr(), cs.temp_inv)
+    m.forward_sc(cs.tokens, unified, cs.temp_inv)
     var prompt = List[Int]()
     var canvas = List[Int]()
     for i in range(cs.n_tokens):
@@ -246,7 +247,8 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass_past_the_win
             canvas.append(cs.tokens[i])
     m.prefill(prompt)
     var cached = _copy_prev(cs)
-    m.step_sc(canvas, cached.ptr(), cs.temp_inv)
+    var prev = Optional[F32Ptr](cached.ptr())
+    m.step_sc(canvas, cached, prev, cs.temp_inv)
     var differ = 0
     for i in range(CANVAS * VOCAB):
         if unified[i] != cached[i]:
@@ -261,15 +263,15 @@ def test_self_conditioning_guards() raises:
     # 5e6 passes a bound that ignores the cap (5e6 < 1e8) and fails the real one (1.5e8).
     for bad in [0.0, -1.0, 1e30 * 1e30, 3e38, 1e9, 5e6]:
         with assert_raises(contains="previous temperature"):
-            m.forward_sc(cs.tokens, buf.ptr(), Float32(bad))
+            m.forward_sc(cs.tokens, buf, Float32(bad))
     # The message states the real bound, not "finite": 5e6 is finite.
     with assert_raises(
         contains="times the logit soft cap 30.0 at most 1e8, got 1 / 5000000.0"
     ):
-        m.forward_sc(cs.tokens, buf.ptr(), 5e6)
+        m.forward_sc(cs.tokens, buf, 5e6)
     # Inside the bound (3e6 times the cap of 30 is 9e7) the logits stay finite.
     var ok = _copy_prev(cs)
-    m.forward_sc(cs.tokens, ok.ptr(), 3e6)
+    m.forward_sc(cs.tokens, ok, 3e6)
     for i in range(CANVAS * VOCAB):
         assert_true(
             ok[i] == ok[i] and abs(ok[i]) < 1e6,
@@ -279,7 +281,8 @@ def test_self_conditioning_guards() raises:
     for i in range(CANVAS):
         canvas.append(cs.tokens[cs.n_prompt + i])
     with assert_raises(contains="run prefill before step"):
-        m.step_sc(canvas, buf.ptr(), cs.temp_inv)
+        var prev_buf = Optional[F32Ptr](buf.ptr())
+        m.step_sc(canvas, buf, prev_buf, cs.temp_inv)
 
 
 def main() raises:

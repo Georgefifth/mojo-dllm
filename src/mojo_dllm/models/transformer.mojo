@@ -1027,9 +1027,13 @@ trait DenoisingModel:
         ...
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
-        """Logits for `out_rows` (ascending forward-pass rows), written as [len(out_rows), vocab].
+        """Logits for `out_rows` (ascending forward-pass rows), written as
+        [len(out_rows), vocab].
+
+        `logits` must hold at least `len(out_rows) * vocab` floats — the
+        implementation refuses a short buffer instead of writing past its end.
         """
         ...
 
@@ -1039,21 +1043,33 @@ trait DenoisingModel:
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         """Recompute rows [lo, hi) only, against the K/V cache (see DiffusionLM).
+
+        `logits` must hold at least `len(out_rows) * vocab` floats.
         """
         ...
 
     def device_row_stats(self) -> Bool:
-        """Whether `forward_stats` reduces the logits on the device."""
+        """Whether the model reduces the logits on the device. Only a model
+        that also conforms to `DeviceRowStats` may answer True; the sampler
+        consults this before entering its stats path."""
         ...
 
     def forward_stats(
         mut self, tokens: List[Int], out_rows: List[Int], mut out: RowStats
     ) raises:
-        """Like `forward`, but returns each row's `RowStats` and never copies
-        the logits to the host."""
+        """Reduce each requested row's logits into `out` on the model's
+        device, without copying the logits to the host.
+
+        Required only to keep the sampler's stats path type-safe: Mojo 1.1
+        dispatches traits statically, so a branch that calls
+        `model.forward_stats` needs the method on every `DenoisingModel`. A
+        model that answers `device_row_stats() == False` (the CPU model) never
+        reaches this method through the sampler; implement it as a refusal
+        rather than a silent wrong-device fallback.
+        """
         ...
 
     def model_name(self) raises -> String:
@@ -1066,6 +1082,20 @@ trait DenoisingModel:
 
     def stats(self) -> Timings:
         """Accumulated forward-pass timings."""
+        ...
+
+
+trait DeviceRowStats(DenoisingModel):
+    """A model that reduces the logits on the device: `forward_stats` returns
+    each row's `RowStats` without copying the logits to the host. Only such a
+    model may answer `device_row_stats() == True`; the CPU model does not
+    conform, so a raise-only stub is no longer part of `DenoisingModel`."""
+
+    def forward_stats(
+        mut self, tokens: List[Int], out_rows: List[Int], mut out: RowStats
+    ) raises:
+        """Like `forward`, but returns each row's `RowStats` and never copies
+        the logits to the host."""
         ...
 
 
@@ -1166,6 +1196,10 @@ struct DiffusionLM(DenoisingModel, Movable):
         return position
 
     def device_row_stats(self) -> Bool:
+        """The CPU model reduces the logits on the host: the rows are copied
+        there and reduced by the sampler. The stats path never enters this
+        model, so `forward_stats` stays a refusal rather than a wrong-device
+        fallback."""
         return False
 
     def forward_stats(
@@ -1174,9 +1208,10 @@ struct DiffusionLM(DenoisingModel, Movable):
         raise Error("the CPU model has no device row statistics")
 
     def forward(
-        mut self, tokens: List[Int], out_rows: List[Int], logits: F32Ptr
+        mut self, tokens: List[Int], out_rows: List[Int], mut logits: Floats
     ) raises:
-        """Logits for `out_rows` (ascending forward-pass rows), written as [len(out_rows), vocab].
+        """Logits for `out_rows` (ascending forward-pass rows), written as
+        [len(out_rows), vocab].
         """
         self.forward_window(tokens, 0, len(tokens), out_rows, logits)
 
@@ -1186,7 +1221,7 @@ struct DiffusionLM(DenoisingModel, Movable):
         lo: Int,
         hi: Int,
         out_rows: List[Int],
-        logits: F32Ptr,
+        mut logits: Floats,
     ) raises:
         """Like `forward`, recomputing only rows [lo, hi) against cached K/V.
 
@@ -1196,11 +1231,23 @@ struct DiffusionLM(DenoisingModel, Movable):
         cache rows) and attend to every cached row, so the rows outside the
         window keep the K/V of the last pass that computed them. That is
         Fast-dLLM's DualCache, approximate once a window row has changed.
-        `out_rows` must lie inside the window.
+        `out_rows` must lie inside the window. `logits` must hold at least
+        `len(out_rows) * vocab` floats.
         """
         var c = self.cfg
         var L = len(tokens)
         var n_out = len(out_rows)
+        var need = n_out * c.vocab
+        if logits.n < need:
+            raise Error(
+                "the logits buffer holds "
+                + String(logits.n)
+                + " floats, needs "
+                + String(need)
+                + " for "
+                + String(n_out)
+                + " rows"
+            )
         check_window(
             L,
             self.max_tokens,
@@ -1383,7 +1430,14 @@ struct DiffusionLM(DenoisingModel, Movable):
         )
         quantize_acts(self.xn.ptr(), n_out, d, self.qa_h, self.threads)
         var th = perf_counter_ns()
-        pgemm(self.output, self.qa_h, n_out, logits, c.vocab, self.threads)
+        pgemm(
+            self.output,
+            self.qa_h,
+            n_out,
+            logits.ptr(),
+            c.vocab,
+            self.threads,
+        )
         var t_end = perf_counter_ns()
         if self.kv_cache:
             self.cache_tokens = L
