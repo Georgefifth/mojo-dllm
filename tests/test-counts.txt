@@ -1,5 +1,5 @@
 test_args 32
-test_cli 115
+test_cli 116
 test_dg_cache 11
 test_dg_forward 18
 test_dg_selfcond 9

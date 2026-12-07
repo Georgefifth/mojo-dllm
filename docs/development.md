@@ -54,6 +54,10 @@ GitHub's runners have no GPU, so CI builds the GPU suite without running it.
 prints a `SKIP` line for the run, never a `PASS`; `run-gpu-tests.sh` on its own exits 1 without a
 GPU.
 
+`scripts/ci-local.sh --list` prints the id of each step, one per line, and
+`scripts/ci-local.sh --help` shows the options. The script rejects an
+argument it does not know.
+
 The launcher tests run `pytest -rs`, so every skip is listed in the summary,
 and `tests/python/skip_policy.py` fails the run on a skip that
 `tests/python/allowed-skips.txt` does not name (a test id and the text of the
@@ -71,6 +75,11 @@ The test count is pinned because Mojo's `TestSuite` exits 0 after running zero
 tests. If you add tests, run `UPDATE_TEST_COUNT=1 scripts/run-tests.sh` (for
 `tests/gpu/`, `UPDATE_TEST_COUNT=1 scripts/run-gpu-tests.sh`) and commit the
 new count with them.
+
+`TEST_FILE=tests/test_args.mojo scripts/run-tests.sh` builds and runs one file
+and prints `pin NOT checked (TEST_FILE run)`. Relative paths start at the
+repository root. Run the full script before pushing to check the total and
+per-file counts.
 
 ## Tests
 
