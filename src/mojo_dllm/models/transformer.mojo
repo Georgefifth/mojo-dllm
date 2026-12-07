@@ -970,9 +970,9 @@ trait DenoisingModel:
         ...
 
     def device_row_stats(self) -> Bool:
-        """Whether the model reduces the logits on the device. Only a model
-        that also conforms to `DeviceRowStats` may answer True; the sampler
-        consults this before entering its stats path."""
+        """Whether the model reduces the logits on the device. The sampler
+        consults this before entering its stats path: only a model that
+        answers True is asked for `forward_stats`."""
         ...
 
     def forward_stats(
@@ -1000,20 +1000,6 @@ trait DenoisingModel:
 
     def stats(self) -> Timings:
         """Accumulated forward-pass timings."""
-        ...
-
-
-trait DeviceRowStats(DenoisingModel):
-    """A model that reduces the logits on the device: `forward_stats` returns
-    each row's `RowStats` without copying the logits to the host. Only such a
-    model may answer `device_row_stats() == True`; the CPU model does not
-    conform, so a raise-only stub is no longer part of `DenoisingModel`."""
-
-    def forward_stats(
-        mut self, tokens: List[Int], out_rows: List[Int], mut out: RowStats
-    ) raises:
-        """Like `forward`, but returns each row's `RowStats` and never copies
-        the logits to the host."""
         ...
 
 

@@ -55,6 +55,24 @@ def _check(p: Int) raises:
     )
 
 
+def test_step_step_sc_and_forward_sc_refuse_a_short_logits_buffer() raises:
+    # #220: one refusal covers the shared _check_logits, which guards step,
+    # step_sc and forward_sc. Each entry point must fail here, not write past
+    # the buffer.
+    var m = _model(200)
+    var tokens = _tokens(9 + CANVAS, 9)
+    var parts = _split(tokens, 9)
+    m.prefill(parts[0])
+    var short = Floats((CANVAS - 1) * VOCAB)
+    with assert_raises(contains=" floats, needs "):
+        m.step(parts[1], short)
+    var prev = Optional[F32Ptr](short.ptr())
+    with assert_raises(contains=" floats, needs "):
+        m.step_sc(parts[1], short, prev, 1.0)
+    with assert_raises(contains=" floats, needs "):
+        m.forward_sc(tokens, short, 1.0)
+
+
 def _rel_error(got: F32Ptr, want: F32Ptr, n: Int) -> Float64:
     var num = Float64(0)
     var den = Float64(0)

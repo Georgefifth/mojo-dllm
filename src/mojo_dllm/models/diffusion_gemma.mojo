@@ -611,7 +611,7 @@ struct DiffusionGemma(Movable):
         mut self,
         canvas: List[Int],
         mut logits: Floats,
-        mut prev: Optional[F32Ptr],
+        prev: Optional[F32Ptr],
         prev_temp_inv: Float32,
     ) raises:
         """`step` with self-conditioning from the previous step's logits.
@@ -860,7 +860,9 @@ struct DiffusionGemma(Movable):
         _check_temp(prev_temp_inv, self.cfg.softcap)
         var c = self.cfg
         self._check_logits(tokens, logits)
-        var P = self._run(tokens, c.n_layers, Optional[F32Ptr](logits.ptr()), prev_temp_inv)
+        var P = self._run(
+            tokens, c.n_layers, Optional[F32Ptr](logits.ptr()), prev_temp_inv
+        )
         self._head(P, len(tokens) - P, logits.ptr())
 
     def forward(mut self, tokens: List[Int], mut logits: Floats) raises:
@@ -869,16 +871,7 @@ struct DiffusionGemma(Movable):
         `logits` must hold at least `canvas * vocab` floats.
         """
         var c = self.cfg
-        if logits.n < c.canvas * c.vocab:
-            raise Error(
-                "the logits buffer holds "
-                + String(logits.n)
-                + " floats, needs "
-                + String(c.canvas * c.vocab)
-                + " for the canvas of "
-                + String(c.canvas)
-                + " rows"
-            )
+        self._check_logits(tokens, logits)
         var P = self.run_layers(tokens, c.n_layers)
         self._head(P, len(tokens) - P, logits.ptr())
 
