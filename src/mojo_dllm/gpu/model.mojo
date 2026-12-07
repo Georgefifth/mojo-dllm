@@ -38,7 +38,6 @@ from mojo_dllm.gpu.kernels import (
 from mojo_dllm.kernels.ops import rope_table
 from mojo_dllm.models.transformer import (
     DenoisingModel,
-    DeviceRowStats,
     ModelConfig,
     RowStats,
     Timings,
@@ -126,7 +125,7 @@ def _largest_staging(
     )
 
 
-struct GpuDiffusionLM(DeviceRowStats, Movable):
+struct GpuDiffusionLM(DenoisingModel, Movable):
     var ctx: DeviceContext
     var gguf: GGUFFile
     var cfg: ModelConfig

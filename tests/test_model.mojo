@@ -147,6 +147,18 @@ def test_forward_refuses_output_rows_that_are_not_ascending_inside_the_window() 
     _refuses_window(m, toks, 0, 8, e, ascending)
 
 
+def test_forward_window_refuses_a_logits_buffer_one_row_short() raises:
+    # #220: the guard in DiffusionLM.forward_window — the CPU path every LLaDA
+    # and Dream run goes through. Removing it must fail this test, not write
+    # past the buffer.
+    var m = DiffusionLM(FIX + "tiny-llada.gguf", threads=2, max_tokens=16)
+    var toks = _tokens()
+    var rows: List[Int] = [2, 5]
+    var short = Floats(len(rows) * VOCAB - VOCAB)
+    with assert_raises(contains=" floats, needs "):
+        m.forward_window(toks, 0, 8, rows, short)
+
+
 def test_forward_refuses_no_output_rows() raises:
     var m = DiffusionLM(FIX + "tiny-llada.gguf", threads=2, max_tokens=16)
     var none = List[Int]()
