@@ -62,6 +62,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/check_hygiene.sh --tracked
 
+      - name: Version numbers agree
+        if: ${{ !cancelled() }}
+        run: uv run --no-project python scripts/check_versions.py
+
       - name: shellcheck
         if: ${{ !cancelled() }}
         run: shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh scripts/review/*.sh .githooks/*

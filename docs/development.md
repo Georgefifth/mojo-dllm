@@ -30,6 +30,7 @@ machine with a GPU, the GPU tests that CI only builds:
 | Step | Command | Fails when |
 |---|---|---|
 | hygiene | `scripts/check_hygiene.sh --tracked` | a credential pattern (a provider token, a private key block, a database URL with a password) or the author's employer name appears in tracked text, or a tracked Markdown file outside `bench/results/` holds an em or en dash; file names are read NUL separated, so a name with non-ASCII or special characters is scanned too) |
+| versions | `uv run --no-project python scripts/check_versions.py` | `pyproject.toml`, `src/main.mojo` and `uv.lock` name different versions |
 | format | `scripts/check_format.sh` (`mojo format -q src tests bench`, comparing every file before and after) | `mojo format` changes any file, an untracked one included (Mojo has no check mode) |
 | build | `scripts/build.sh` | any compiler warning (`-Werror`) |
 | embedded build commit | `scripts/check_build_id.sh` | the built binary does not report the expected commit, or a build without Git metadata does not report `unknown` |

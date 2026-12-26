@@ -16,7 +16,7 @@ set -uo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root" || exit 1
 
-STEP_IDS=(hygiene format build build-id tests no-gpu visual env gpu-test-count gpu-tests gpu-build shellcheck yamllint markdownlint launcher-tests script-lock extra-tests ec2-selftest claims python-tool-tests fixtures docs action-pins)
+STEP_IDS=(hygiene format build build-id tests no-gpu visual env gpu-test-count gpu-tests gpu-build shellcheck yamllint markdownlint launcher-tests script-lock extra-tests ec2-selftest claims python-tool-tests fixtures docs action-pins versions)
 
 mode=full
 only_requested=false
@@ -214,6 +214,7 @@ claims() {
 python_tool_tests() {
     need uv && uv run --frozen --only-group fixtures bash scripts/run-py-tests.sh
 }
+versions() { need uv && uv run --no-project python scripts/check_versions.py; }
 ec2_selftest() {
     # A stub `aws`: no account, no network. The fixtures group gives its contract check numpy.
     need uv && uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh
@@ -274,6 +275,7 @@ if [ "$mode" = full ]; then
     step fixtures "fixtures match their generators" fixtures_match
     step docs "docs build + links" docs_build
     step action-pins "action pins match their tags" action_pins
+    step versions "version numbers agree" versions
 fi
 
 if [ "$only_requested" = true ]; then
