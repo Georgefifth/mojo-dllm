@@ -335,6 +335,109 @@ machine runs, so `--limit N` compares each arm's first N problems in run
 order and writes a `-firstN` file; the table takes its times from that file.
 Run that round with nothing else on the machine.
 
+## Reviewing a pull request in a container
+
+A pull request is untrusted code: `mojo build` compiles it and the test
+scripts run it. The scripts in `scripts/review/` run it in a rootless podman
+container with no network, no capabilities and one writable mount, the pull
+request's worktree. The Mojo toolchain is a separate virtual environment that
+the container mounts read-only, so a pull request cannot change the compiler
+it is tested with. The container has no GPU, so the GPU suite does not run in
+it.
+
+Set it up once. Run the second command from a checkout of `main`:
+
+```bash
+podman build -t localhost/mojo-sandbox:1 -f scripts/review/image/Containerfile scripts/review/image
+UV_PROJECT_ENVIRONMENT="$HOME/.local/share/mojo-dllm-sandbox/venv" uv sync --frozen --group fixtures
+```
+
+`MOJO_SANDBOX_VENV` points `scripts/review/run.sh` at another venv path. The
+container gets 6 CPUs and 12 GB of memory (`--cpus` and `--memory` in
+`scripts/review/run.sh`).
+
+For each pull request, fetch its head into a worktree and check that you
+stand on the commit you mean to review. `scratch/` is ignored by git.
+
+```bash
+git fetch origin refs/pull/N/head
+git worktree add --detach scratch/pr/prN FETCH_HEAD
+git -C scratch/pr/prN rev-parse HEAD
+```
+
+Run the tests, or any other command, in the container:
+
+```bash
+scripts/review/run.sh scratch/pr/prN bash scripts/run-tests.sh
+scripts/review/gates.sh scratch/pr/prN
+```
+
+`run-tests.sh` prints `OK: <n> tests passed (pinned <n>)` and then
+`OK: every file runs the number of tests pinned in tests/test-counts.txt`.
+`gates.sh` runs the tests, `mojo format`, the `-Werror` build and
+`scripts/gen_fixtures.py` in the container. The pull request passes when it
+prints these four lines, with `<n>` the same number twice, and `gates.sh`
+exits 0:
+
+```text
+tests rc=0 | OK: <n> tests passed (pinned <n>) OK: every file runs the number of tests pinned in tests/test-counts.txt
+format rc=0  build rc=0  gen_fixtures rc=0
+rc(container)=0
+tree changes after format+regen: 0 modified, untracked: 0
+```
+
+`gates.sh` exits non-zero when a gate failed or the container did not start.
+On a CPU other than the one that made the fixtures, `gen_fixtures.py` can
+rewrite `tests/fixtures/*.f32` and `entropy-rows.tsv` with different last bits,
+which `scripts/check_fixtures.py` allows. The last line then counts them as
+modified, the file names follow it and the exit status stays 0. Restore those
+files before you commit anything from that worktree.
+
+To check that a test catches a change, write a spec file with a control
+command and one or more mutants. A mutant names a file, the text to replace
+(it must occur once in that file), the replacement, and the command to run:
+
+```json
+{
+  "control": "bash scripts/build.sh tests/test_args.mojo build/tests/test_args && build/tests/test_args",
+  "mutants": [
+    {
+      "name": "required-flag-message",
+      "file": "src/cli/args.mojo",
+      "old": "raise Error(\"missing required flag --\" + name)",
+      "new": "raise Error(\"missing flag --\" + name)",
+      "run": "bash scripts/build.sh tests/test_args.mojo build/tests/test_args && build/tests/test_args"
+    }
+  ]
+}
+```
+
+```bash
+python3 scripts/review/mutate.py scratch/pr/prN spec.json
+```
+
+The script runs the control, applies one mutant at a time in the container,
+restores the file and compares its SHA-256, then runs the control again. A
+mutant ends as `KILLED rc=N` (the command failed, as it should), `SURVIVED`
+(the command passed with the change in place, so no test covers it),
+`TIMEOUT` (25 minutes) or `NOT APPLIED` (the text occurs zero or several
+times). The `run` command must exit non-zero when a test fails.
+
+To push a fix to a contributor's branch, turn the repository's hooks off for
+that worktree: `.githooks` would run the branch's own `scripts/ci-local.sh`
+on your machine.
+
+```bash
+cd scratch/pr/prN
+git -c core.hooksPath=/dev/null commit -a -m "Fix the thing"
+git push --no-verify --force-with-lease=refs/heads/BRANCH:FULL_SHA FORK_URL HEAD:refs/heads/BRANCH
+```
+
+`FORK_URL` and `BRANCH` are the head repository and branch shown on the pull
+request. `FULL_SHA` is the 40-character commit you reviewed; the push fails
+with `stale info` if the branch has moved since. Remove the worktree when you
+are done: `git worktree remove --force scratch/pr/prN`.
+
 ## Toolchain
 
 Mojo is pinned to 1.1.0 and max-core to 26.6.0 in `pyproject.toml`, locked in

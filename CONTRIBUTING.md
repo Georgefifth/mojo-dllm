@@ -115,7 +115,7 @@ its lines.
 
 I review a pull request at a named head, and if you push after my review I
 review the new commits before I merge. On each one I rerun the CI steps from
-your branch in a container with no network, and check the numbers in the
+your branch in a [container with no network](docs/development.md#reviewing-a-pull-request-in-a-container), and check the numbers in the
 description against the repo. The rest depends on what the change touches:
 
 | The change | What I add |
