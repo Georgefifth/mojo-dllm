@@ -493,8 +493,9 @@ struct Tokenizer(Movable):
     def decode(
         self, ids: List[Int], skip_special: Bool = True
     ) raises -> String:
-        """Text of `ids`. Special tokens are dropped when `skip_special`; which
-        tokens count as special differs by tokenizer (see `Gemma4Vocab.decode`).
+        """Text of `ids`. `skip_special` drops the special tokens: control and
+        user-defined ones for the byte-level BPE, unknown and control ones for
+        gemma4, where a user-defined token always prints.
         """
         if self.is_gemma4:
             return self.g4.decode(ids, skip_special)

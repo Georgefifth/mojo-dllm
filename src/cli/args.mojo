@@ -219,11 +219,12 @@ def env_name(flag: String) -> String:
 def env_flags() -> List[String]:
     """The ten value flags of `run` the environment may fill, in order.
 
-    Booleans (`--json`, `--visual`, …), `--prompt` and `--visual-interval`
-    get no variable: the first take no value to read and the other two are
-    the request itself, not a run setting. Each flag here is a declared
-    value flag of `run`, which `test_env_flags_are_value_flags_of_run`
-    cross-checks against `command_spec`.
+    Booleans (`--json`, `--visual`, …) take no value to read and get no
+    variable. `--prompt`, `--prompt-file`, `--visual-interval`, `--eps` and
+    the `--eb-*` flags take a value and have no variable either. Each flag
+    here is a declared value flag of `run`, which
+    `test_env_flags_are_value_flags_of_run` cross-checks against
+    `command_spec`.
     """
     return List[String](
         [
@@ -244,15 +245,15 @@ def env_flags() -> List[String]:
 def env_problem(problem: String, from_env: List[String]) -> String:
     """Name the environment variable that supplied a bad numeric value.
 
-    A value the user never typed can still be wrong, so a numeric-flag problem
-    whose flag came from the environment gets a ` (from MOJO_DLLM_…)` suffix
-    before the `\\nsee: ` help line. Only the messages `_number_problems`
-    produces match (`needs an integer`, `needs a finite number`,
-    `must be at least`): `needs a value` means the flag sat last on the command
-    line with nothing after it, which the environment did not supply, so it is
-    left alone rather than blaming a variable for a typed flag. Flags that
-    `check_args` does not validate (`--model`, `--device`, `--remasking`,
-    `--threshold`) fail later with their own message and get no suffix.
+    A value the user never typed can still be wrong, so a problem with a flag
+    that came from the environment gets a ` (from MOJO_DLLM_…)` suffix before
+    the `\\nsee: ` help line when `_number_problems` words it `needs an
+    integer`, `needs a finite number` or `must be at least`. `needs a value`
+    means the flag sat last on the command line with nothing after it, which
+    the environment did not supply, so it is left alone rather than blaming a
+    variable for a typed flag. Other messages get no suffix, among them those
+    for an unknown `--device` or `--remasking` name, a `--threshold` outside
+    0 to 1 and a `--model` that fails to load.
     """
     if len(from_env) == 0:
         return problem

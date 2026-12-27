@@ -523,7 +523,7 @@ def test_q4_tile_width_uses_sm_waves() raises:
     assert_equal(_pick_q4_bn(276, 4096, 156), 80)
     assert_equal(_pick_q4_bn(532, 4096, 156), 64)
     assert_equal(_pick_q4_bn(32, 126464, 156), 32)
-    # Zero disables the new rule on devices outside its measured family.
+    # An SM count of 0 (outside the measured family) keeps the default width.
     assert_equal(_pick_q4_bn(148, 4096, 0), 80)
     # Round up both the token and weight-row tile counts.
     assert_equal(_pick_q4_bn(148, 4097, 96), 80)

@@ -46,8 +46,8 @@ comptime DEFAULT_ALIGNMENT = 32
 
 
 def ggml_type_name(t: Int) -> String:
-    """Names as llama.cpp prints them, so error messages match its vocabulary.
-    """
+    """The type's name as gguf-py's `GGMLQuantizationType` spells it, or
+    `type#N` for a code with no name here."""
     if t == 0:
         return "F32"
     if t == 1:

@@ -240,7 +240,8 @@ struct DiffusionGemma(Movable):
     var threads: Int
     var max_tokens: Int
     var x: Floats
-    """Hidden state [rows, hidden]; after `run_layers`, the last layer's output."""
+    """Hidden state [rows, hidden]; after `run_layers`, the output of the last
+    layer it ran."""
     var xn: Floats
     var h: Floats
     var q: Floats
@@ -525,7 +526,8 @@ struct DiffusionGemma(Movable):
         """Embed [prompt | canvas] and run the first `n_layers` layers.
 
         Leaves the hidden state in `self.x` and returns the prompt length.
-        It overwrites every layer's cache rows, so a `prefill` does not survive it.
+        It overwrites the cache rows of the layers it runs and drops the cached
+        prompt, so a `prefill` does not survive it.
         """
         return self._run(tokens, n_layers, 0, 1.0)
 

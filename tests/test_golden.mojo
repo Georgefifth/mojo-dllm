@@ -114,8 +114,8 @@ def _run(name: String) raises -> String:
         "tests/fixtures/tiny-" + arch + ".gguf", threads=2, max_tokens=24
     )
     var prompt: List[Int] = [5, 17, 300]
-    # The issue's original prompt gives all-49 Dream outputs for both eps
-    # settings. This fixed prompt makes D1/D5 sensitive to that schedule.
+    # With [5, 17, 300], the prompt #41 gave, D1 and D5 both produce all-49
+    # outputs (#69). With the Dream prompt below, D5's `eps` changes the tokens.
     if name.startswith("D"):
         prompt = [448, 50, 134]
     var recorder = Recorder()

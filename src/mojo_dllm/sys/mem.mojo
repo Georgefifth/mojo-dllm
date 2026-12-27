@@ -1,7 +1,6 @@
 """Aligned heap buffers addressed by integer.
 
-Struct fields in Mojo 1.1 cannot hold a pointer with an untracked origin, so a
-buffer keeps its address as an `Int` and hands out pointers on demand. The
+A buffer keeps its address as an `Int` and hands out pointers on demand. The
 buffer owns the block and frees it in `__deinit__`.
 
 Allocation goes through libc `aligned_alloc` with 64-byte alignment, so every

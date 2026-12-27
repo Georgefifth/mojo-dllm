@@ -689,8 +689,9 @@ struct GpuQActs(Movable):
             raise Error("activation width must be a multiple of 256")
         self.max_tokens = max_tokens
         self.K = K
-        # Both dispatch rules share this query, once per activation buffer.
-        # Preserve the old rules outside the measured RTX Blackwell family.
+        # The Q4_K and Q6_K tile pickers share this query, made once per
+        # activation buffer. The count stays 0 outside the RTX Blackwell family
+        # (compute capability 12), and both pickers then use `_pick_bn`'s width.
         self.sm_count = 0
         if ctx.get_attribute(DeviceAttribute.COMPUTE_CAPABILITY_MAJOR) == 12:
             self.sm_count = ctx.get_attribute(
@@ -1202,8 +1203,7 @@ def _q4k_mma_kernel[
     go to sWq as they are, and its 16-byte header (d, dmin, 12 scale bytes)
     to sWh. A warp unpacks its A fragments in registers: packed word i of
     pair p holds sub-block 2p in its low nibbles and 2p + 1 in its high
-    ones, at the same position, so one load feeds two mmas. The scale
-    arithmetic is the same as when the scales were unpacked during staging.
+    ones, at the same position, so one load feeds two mmas.
     """
     var sWq = unsafe_stack_allocation[
         BM4 * SWQ, Int32, alignment=16, address_space=AddressSpace.SHARED
@@ -1406,8 +1406,7 @@ def _q6k_mma_kernel[
     high bits, scales, d) into sW. A warp unpacks its A fragments in
     registers, one 16-weight group per mma.m16n8k16, with the scale of that
     group. The next super-block is read into registers while this one runs on
-    the tensor cores. The accumulation order is the one the kernel had when it
-    unpacked during staging, so the output is unchanged.
+    the tensor cores.
     """
     comptime Q6K_THREADS = BM * 2
     var sW = unsafe_stack_allocation[
@@ -1642,9 +1641,10 @@ def _pick_bn(n_tokens: Int) -> Int:
     A wider tile unpacks each weight tile once for more tokens, so it wins
     whenever it saves a tile (148 tokens: 80 wide, 2 tiles, against 5 at 32;
     bench/profiles/2026-10-12-gemmtile-* has the GEMM time before and after).
-    A tile wider than the canvas only wastes work, so the 32 rows of the LM
-    head keep 32. 80 is the widest whose shared memory fits the 48 KiB
-    static limit.
+    A tile wider than the canvas only wastes work, so 32 token rows or fewer
+    keep 32. 80 is the widest tile at which the Q4_K kernel fits the 48 KiB
+    static shared-memory limit. The Q6_K kernel has room for a wider one, but
+    both stop at 80.
     """
     var best = 32
     for bn in [32, 64, 80]:
@@ -1660,7 +1660,7 @@ def _pick_q6_bn(n_tokens: Int, n_rows: Int, sm_count: Int) -> Int:
     minimizing the number of token tiles alone, this accounts for narrow GQA
     projections and for shapes whose 32-token grid fits in two SM waves.
     The rule is a dispatch heuristic chosen by timing; occupancy was not modelled.
-    Preserve the previous rule for long canvases and other architectures.
+    Canvases over 320 tokens, and a zero `sm_count`, keep `_pick_bn`'s width.
     """
     var best = _pick_bn(n_tokens)
     if sm_count <= 0 or n_tokens > 320:

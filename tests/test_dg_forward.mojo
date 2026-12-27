@@ -274,15 +274,15 @@ def _check_rows(
     The numpy pass repeats the int8 rounding of the activations, so most rows
     agree to about 2e-7 (f32 against f64 arithmetic). When a rounding step lands
     on a tie in one and not in the other, one activation moves by a whole step
-    and that row by 1e-3 to 7e-3. Measured on the tiny model: prompt 9, layer 0:
-    1 of 25 rows beyond 1e-5 (worst 6.1e-4); layer 1: 6 of 25 (worst 1.9e-3);
-    logits: 6 of 16 rows (worst 5.6e-3). Prompt 150 logits: worst 7.0e-3. Prompt
-    rows never see canvas ties and stay at 1e-7. So the test asks that at least
-    a quarter of the rows agree within 1e-5 and that none is off by more than
-    2e-2. The measured worst case leaves 10 of 16 rows within 1e-5, so a quarter
-    (4 of 16) survives 12 rows flipping on another CPU, where "half" survived
-    only 8. A wrong formula moves every row by far more than 1e-5, so it leaves
-    none within the bound and still fails.
+    and that row by up to 7e-3. Measured on the tiny model (#166): prompt 9,
+    layer 0: 1 of 25 rows beyond 1e-5 (worst 6.1e-4); layer 1: 6 of 25 (worst
+    1.9e-3); logits: 6 of 16 rows (worst 5.6e-3). Prompt 150 logits: worst
+    7.0e-3. Prompt rows never see canvas ties and stay at 1e-7. So the test asks
+    that at least a quarter of the rows agree within 1e-5 and that none is off
+    by more than 2e-2. The measured worst case leaves 10 of 16 rows within 1e-5,
+    so a quarter (4 of 16) survives 12 rows flipping on another CPU, where
+    "half" survived only 8. A wrong formula moves every row by far more than
+    1e-5, so it leaves none within the bound and still fails.
     """
     var close = 0
     var worst = Float64(0)

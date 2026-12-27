@@ -155,7 +155,7 @@ struct PackedMatrix(Movable):
         if block_size == 32:
             sb_bytes = P32_SB
         self.group_bytes = nsb * sb_bytes
-        # Every byte is written by the repack below, so skip zeroing 5 GB.
+        # The repack below writes every byte, so skip the zero fill.
         self.data = Bytes((N // 8) * self.group_bytes, zero=False)
         var dst_base = self.data.addr
         var gb = self.group_bytes

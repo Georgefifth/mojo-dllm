@@ -1,9 +1,10 @@
 """CPU routing and grouped experts for a diffusion MoE layer.
 
-Router weights are expert-major [experts, hidden]. Each raw expert slice
-stores [2 * ffn, hidden] gate/up rows followed, in a separate tensor, by
-[hidden, ffn] down rows. Gate rows precede up rows in the fused projection.
-Weights are repacked once; the workspace is reused between denoising steps.
+Router weights are expert-major [experts, hidden]. Each expert has one slice
+of the gate/up tensor, 2 * ffn rows of `hidden` values (gate rows first, then
+up rows, multiplied as one projection), and one slice of the down tensor,
+`hidden` rows of `ffn` values. Expert weights are repacked once; the workspace
+is reused between denoising steps.
 """
 
 from std.math import exp, isfinite, sqrt, tanh

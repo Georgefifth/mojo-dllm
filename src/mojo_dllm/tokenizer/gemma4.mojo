@@ -32,8 +32,8 @@ Bytes are joined before the text is made, so a character split over byte
 tokens comes back whole.
 
 The vocabulary is held in two `Dict[String, Int]` (262,144 tokens and 514,906
-merges). Reading the file and building both takes about 0.12 s on the real
-model file, which is measured in the pull request that added this module.
+merges). Building the tokenizer, both dictionaries included, took 92 to 126 ms
+over 5 runs on the real model file (#168).
 """
 
 from std.collections import Dict
@@ -323,7 +323,7 @@ struct Gemma4Vocab(Movable):
                 )
             var attr = _attr_of_type(types[i])
             # llama.cpp turns these into control tokens (they end generation).
-            # The vocabulary holds no other name from its list of 65.
+            # DiffusionGemma's vocabulary holds no other name on its list.
             if (
                 self.tokens[i] == "<eos>"
                 or self.tokens[i] == "<turn|>"

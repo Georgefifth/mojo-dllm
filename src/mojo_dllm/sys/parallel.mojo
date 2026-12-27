@@ -1,9 +1,8 @@
 """A parallel-for that balances work across unequal cores.
 
 `max.algorithm.parallelize` hands each worker a fixed share of the items. On a
-hybrid CPU that makes every parallel region as slow as its slowest core: on an
-i5-13420H one Gracemont E-core runs the quantized GEMM at a third of a
-Golden Cove P-core's rate, so 8 workers measured barely faster than one P-core.
+hybrid CPU (performance and efficiency cores) that makes every parallel region
+as slow as its slowest core.
 
 Here each worker claims the next item from a shared atomic counter until none
 are left, so fast cores take more items. The counter lives on its own
