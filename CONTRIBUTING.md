@@ -4,6 +4,42 @@ Thanks for looking. mojo-dllm is small on purpose: a dLLM inference core, not
 a serving framework. Changes that make a forward pass faster, a format better
 supported, or a number better verified are the ones that land.
 
+## Finding something to work on
+
+Task issues carry one difficulty label and one or more area labels. The
+[roadmap](https://github.com/dllm-labs/mojo-dllm/issues/45) lists the open
+work and what blocks what.
+
+| Label | What it means |
+|---|---|
+| `easy` | A small change with the lines and the commands named, such as a text fix or two flags. |
+| `medium` | The code is short and the work is in the tests, a fixture or a measurement. |
+| `hard` | A new kernel or protocol, or a measurement that decides whether the change stays. |
+| `good first issue` | A newcomer can finish it on a CPU with the pinned toolchain. |
+| `help wanted` | I would like an outside contributor to take it. |
+| `blocked` | It waits for another issue, and the body names which. |
+
+The area labels are `gpu`, `cpu`, `sampler`, `cli`, `models`, `perf`, `tests`,
+`ci` and `docs`.
+
+## Claiming an issue
+
+Comment `claimed` on the issue to take it. I offer an issue with a
+`for:<handle>` label or a `Proposed owner` line at the bottom to the person it
+names. That person replies `claimed` or `pass`, so ask before you take it
+yourself. Comment `pass` to give an issue back, and I will move it. Taking an
+issue is optional. Read the issue's comments first, since someone may have
+claimed it already.
+
+## Platforms
+
+mojo-dllm builds and runs on Linux x86-64 with AVX2 and glibc 2.34 or newer.
+`./mojo-dllm doctor` reports any other platform as a failure, and
+`pyproject.toml` limits the pinned toolchain to that platform. The GPU backend
+needs an NVIDIA GPU with compute capability 8.0 or newer. Most issues finish
+without one; "Before you open a pull request" says what to do when the GPU
+tests skip.
+
 ## Set up
 
 ```bash
