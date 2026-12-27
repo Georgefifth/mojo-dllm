@@ -13,8 +13,9 @@ Mojo toolchain (Modular Inc.)
   prebuilt PyPI packages, including the runtime shared libraries a
   `mojo build` binary links against, are distributed under Modular's own
   license terms (LicenseRef-MAX-Platform-Software-License; see
-  https://www.modular.com/legal). Anyone redistributing compiled mojo-dllm
-  binaries must review those terms; this repository distributes source only.
+  https://www.modular.com/legal/max-license). Anyone redistributing compiled
+  mojo-dllm binaries must review those terms; this repository distributes source
+  only.
 
 llama.cpp (MIT, Copyright (c) 2023-2026 The ggml authors)
   scripts/gen_unicode_tables.py derives
