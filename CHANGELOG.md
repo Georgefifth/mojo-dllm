@@ -30,6 +30,8 @@ release too and prints one warning line. Put the entry for a removal under
   maintainer (issue #114, pull request #321).
 - `scripts/run-py-tests.sh` runs offline tests for the five Python tools that produce benchmark evidence, in CI and in
   `ci-local.sh` (issue #36, pull request #332).
+- `scripts/check_versions.py` checks that `pyproject.toml`, `src/main.mojo` and `uv.lock` name the same version, in CI
+  and in `ci-local.sh` (issue #126, pull request #351).
 - `docs/cli.md` lists the exit codes, the error prefixes and the keys of `run --json` (pull requests #346, #348).
 - DiffusionGemma's denoiser defaults come from the GGUF keys `diffusion.eb_*`. An explicit `--eb-*` flag wins,
   `inspect` lists the keys that took a fallback, and the loader refuses a key with the wrong GGUF type (issue #160,
