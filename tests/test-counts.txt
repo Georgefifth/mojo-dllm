@@ -16,6 +16,7 @@ test_nonfinite 5
 test_ops 16
 test_packed32 15
 test_quant 24
+test_run_json 2
 test_sys 21
 test_threads 5
 test_tokenizer 24
