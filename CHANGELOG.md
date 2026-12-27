@@ -10,11 +10,49 @@ release too and prints one warning line. Put the entry for a removal under
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - The launcher lists the GGUF files in the Hugging Face cache: `cached_repos` names the model repos there, `quant_of`
   reads the quant from a file name, and `list_cached` pairs each file with its size, quant and whether its sha256 was
   checked. No command prints the list yet (issue #103).
+- `tests/test_cli.mojo` checks the synopsis block at the top of `docs/cli.md` against each command's declared flags,
+  so a flag added to `tokenize`, `inspect` or `logits` fails the tests until the synopsis names it (issue #100).
+- `scripts/ci-local.sh --only ID[,ID...]` runs the named steps, checks every ID before it runs any, and labels the
+  summary as partial (issue #115, pull request #328).
+- `scripts/review/` holds the container review and mutation harness, so contributors run the same checks as the
+  maintainer (issue #114, pull request #321).
+- `scripts/run-py-tests.sh` runs offline tests for the five Python tools that produce benchmark evidence, in CI and in
+  `ci-local.sh` (issue #36, pull request #332).
+- `docs/cli.md` lists the exit codes, the error prefixes and the keys of `run --json` (pull requests #346, #348).
+- DiffusionGemma's denoiser defaults come from the GGUF keys `diffusion.eb_*`. An explicit `--eb-*` flag wins,
+  `inspect` lists the keys that took a fallback, and the loader refuses a key with the wrong GGUF type (issue #160,
+  pull request #307).
+- `tests/fixtures/tiny-llada-chat.gguf` joins a synthetic 512-token byte-level BPE vocabulary to the tiny LLaDA
+  tensors, so tests run CPU generation through `cmd_run` (issue #99, pull request #325).
+
+### Changed
+
+- A renamed flag or command keeps working under its old spelling for the next minor release and prints one warning
+  line (pull request #347).
+
+### Fixed
+
+- Entropy-bound sampling skips masked (`-inf`) logits. One of them could turn a row's entropy into NaN (issue #162,
+  pull request #311).
+- `run` refuses a flag it does not know with exit 2 before the build. A misspelled boolean flag used to swallow the
+  prompt (issue #335, pull request #343).
+- The launcher expands `~` and `$VAR` in `HF_HUB_CACHE`, `HF_HOME` and `XDG_CACHE_HOME`, as `huggingface_hub` does
+  (issue #334, pull request #344).
+- `doctor` says that a model you have not downloaded is not in the Hugging Face cache, and reports a cache it cannot
+  read as unreadable (issue #336, pull request #345).
+- An empty `NO_COLOR` no longer turns colour off in the launcher (issue #338, pull request #339).
+- The scripts read and write text files as UTF-8 under any locale (issue #341, pull request #342).
+- `compare_logits.py` names an empty logits file and `gpu_profile.py` refuses a kernel summary with no rows (pull
+  request #332).
+- The bug report form sends security bugs to private reporting (issue #96, pull request #313).
+- The docs explain the `doctor` output and drop stale references (pull requests #310, #329, #331, #340).
 
 ## [0.4.0] - 2026-12-06
 
@@ -45,8 +83,6 @@ release too and prints one warning line. Put the entry for a removal under
 - `./mojo-dllm run --prompt-file PATH` passes the prompt file to the binary (issue #125); `-` reads standard input. A
   prompt word together with `--prompt-file` is a usage error, and a missing file or a directory stops the launcher
   before it builds the binary or downloads a model.
-- `tests/test_cli.mojo` checks the synopsis block at the top of `docs/cli.md` against each command's declared flags,
-  so a flag added to `tokenize`, `inspect` or `logits` fails the tests until the synopsis names it (issue #100).
 
 ### Fixed
 

@@ -262,7 +262,7 @@ wheels = [
 
 [[package]]
 name = "mojo-dllm"
-version = "0.4.0"
+version = "0.5.0"
 source = { virtual = "." }
 default-groups = []
 dependencies = [
