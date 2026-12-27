@@ -10,6 +10,11 @@ release too and prints one warning line. Put the entry for a removal under
 
 ## [Unreleased]
 
+### Changed
+
+- `bench/parity.py` drops `llada_bound`, which had no caller outside its tests, and a comment marks the legacy sidecar
+  path of `dg_compare` as used by tests only (issue #295).
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
