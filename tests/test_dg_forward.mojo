@@ -427,7 +427,8 @@ def test_forward_refuses_a_logits_buffer_one_row_short() raises:
     var m = _model(64)
     var c = m.config()
     var cs = Case("p9", c.canvas, c.vocab)
-    var short = Floats((c.canvas - 1) * c.vocab)
+    var short = Floats(c.canvas * c.vocab)
+    short.n -= c.vocab
     with assert_raises(contains=" floats, needs "):
         m.forward(cs.tokens, short)
 

@@ -224,8 +224,7 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass() raises:
             canvas.append(cs.tokens[i])
     m.prefill(prompt)
     var cached = _copy_prev(cs)
-    var prev = Optional[F32Ptr](cached.ptr())
-    m.step_sc(canvas, cached, prev, cs.temp_inv)
+    m.step_sc(canvas, cached, cs.temp_inv)
     var differ = 0
     for i in range(CANVAS * VOCAB):
         if unified[i] != cached[i]:
@@ -247,8 +246,7 @@ def test_cached_step_with_self_conditioning_equals_the_unified_pass_past_the_win
             canvas.append(cs.tokens[i])
     m.prefill(prompt)
     var cached = _copy_prev(cs)
-    var prev = Optional[F32Ptr](cached.ptr())
-    m.step_sc(canvas, cached, prev, cs.temp_inv)
+    m.step_sc(canvas, cached, cs.temp_inv)
     var differ = 0
     for i in range(CANVAS * VOCAB):
         if unified[i] != cached[i]:
@@ -281,8 +279,7 @@ def test_self_conditioning_guards() raises:
     for i in range(CANVAS):
         canvas.append(cs.tokens[cs.n_prompt + i])
     with assert_raises(contains="run prefill before step"):
-        var prev_buf = Optional[F32Ptr](buf.ptr())
-        m.step_sc(canvas, buf, prev_buf, cs.temp_inv)
+        m.step_sc(canvas, buf, cs.temp_inv)
 
 
 def main() raises:

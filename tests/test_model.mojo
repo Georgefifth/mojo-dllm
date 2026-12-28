@@ -154,7 +154,8 @@ def test_forward_window_refuses_a_logits_buffer_one_row_short() raises:
     var m = DiffusionLM(FIX + "tiny-llada.gguf", threads=2, max_tokens=16)
     var toks = _tokens()
     var rows: List[Int] = [2, 5]
-    var short = Floats(len(rows) * VOCAB - VOCAB)
+    var short = Floats(len(rows) * VOCAB)
+    short.n -= VOCAB
     with assert_raises(contains=" floats, needs "):
         m.forward_window(toks, 0, 8, rows, short)
 

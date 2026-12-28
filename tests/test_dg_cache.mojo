@@ -63,12 +63,12 @@ def test_step_step_sc_and_forward_sc_refuse_a_short_logits_buffer() raises:
     var tokens = _tokens(9 + CANVAS, 9)
     var parts = _split(tokens, 9)
     m.prefill(parts[0])
-    var short = Floats((CANVAS - 1) * VOCAB)
+    var short = Floats(CANVAS * VOCAB)
+    short.n -= VOCAB
     with assert_raises(contains=" floats, needs "):
         m.step(parts[1], short)
-    var prev = Optional[F32Ptr](short.ptr())
     with assert_raises(contains=" floats, needs "):
-        m.step_sc(parts[1], short, prev, 1.0)
+        m.step_sc(parts[1], short, 1.0)
     with assert_raises(contains=" floats, needs "):
         m.forward_sc(tokens, short, 1.0)
 

@@ -548,7 +548,7 @@ struct DiffusionGemma(Movable):
             self._layer(li, T, 0, P, T)
         return P
 
-    def _check_logits(self, tokens: List[Int], logits: Floats) raises:
+    def _check_logits(self, logits: Floats) raises:
         """The logits buffer must hold one row per canvas position — the rows
         a unified pass writes (prompt rows are never re-scored)."""
         var need = self.cfg.canvas * self.cfg.vocab
@@ -606,14 +606,13 @@ struct DiffusionGemma(Movable):
         rows from P on. The prompt rows stay, so any number of steps can follow
         one prefill. `logits` must hold at least `canvas * vocab` floats.
         """
-        self._check_logits(canvas, logits)
+        self._check_logits(logits)
         self._step(canvas, logits, Optional[F32Ptr](None), 1.0)
 
     def step_sc(
         mut self,
         canvas: List[Int],
         mut logits: Floats,
-        prev: Optional[F32Ptr],
         prev_temp_inv: Float32,
     ) raises:
         """`step` with self-conditioning from the previous step's logits.
@@ -621,13 +620,14 @@ struct DiffusionGemma(Movable):
         `logits` holds the previous step's canvas logits [canvas, vocab] on
         entry and this step's on return. The previous ones are consumed first:
         softmaxed in place at `prev_temp_inv` (1 / the previous temperature),
-        which is why one 268 MB buffer serves a whole run. `prev` carries the
-        previous step's logits — an empty `Optional` means this is the first
-        conditioned step. `logits` must hold at least `canvas * vocab` floats.
+        which is why one 268 MB buffer serves a whole run. `logits` must hold
+        at least `canvas * vocab` floats.
         """
         _check_temp(prev_temp_inv, self.cfg.softcap)
-        self._check_logits(canvas, logits)
-        self._step(canvas, logits, prev, prev_temp_inv)
+        self._check_logits(logits)
+        self._step(
+            canvas, logits, Optional[F32Ptr](logits.ptr()), prev_temp_inv
+        )
 
     def _step(
         mut self,
@@ -861,7 +861,7 @@ struct DiffusionGemma(Movable):
         """
         _check_temp(prev_temp_inv, self.cfg.softcap)
         var c = self.cfg
-        self._check_logits(tokens, logits)
+        self._check_logits(logits)
         var P = self._run(
             tokens, c.n_layers, Optional[F32Ptr](logits.ptr()), prev_temp_inv
         )
@@ -873,7 +873,7 @@ struct DiffusionGemma(Movable):
         `logits` must hold at least `canvas * vocab` floats.
         """
         var c = self.cfg
-        self._check_logits(tokens, logits)
+        self._check_logits(logits)
         var P = self.run_layers(tokens, c.n_layers)
         self._head(P, len(tokens) - P, logits.ptr())
 

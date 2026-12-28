@@ -1468,8 +1468,7 @@ def _logits_gemma(
                 canvas.append(tokens[i])
         m.prefill(prompt)
         if conditioned:
-            var prev = Optional[F32Ptr](out.ptr())
-            m.step_sc(canvas, out, prev, prev_temp_inv)
+            m.step_sc(canvas, out, prev_temp_inv)
         else:
             m.step(canvas, out)
     elif conditioned:
